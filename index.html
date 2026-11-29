@@ -120,7 +120,7 @@ dialog.dlg::backdrop{background:rgba(0,0,0,.45)}
 .legend{display:flex;flex-wrap:wrap;gap:2px 12px;max-width:calc(100% - 80px)}
 .stage{flex:1;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}
 .stage.n2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .stage.n4{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
-.lay{margin-left:auto;align-self:center}
+.lay{align-self:center} #cmpBtn{margin-left:auto;align-self:center;padding:4px 9px}
 .minis{display:grid;grid-auto-rows:minmax(0,1fr);min-height:0;border-left:1px solid var(--line)}
 .mini{display:flex;flex-direction:column;min-height:0;border-bottom:1px solid var(--line)} .mini:last-child{border-bottom:0}
 .mh{display:flex;align-items:center;gap:5px;padding:5px 8px;font-size:12px;white-space:nowrap}
@@ -214,6 +214,7 @@ a{color:var(--accent)}
       <span class="n" id="hName"></span>
       <span class="px" id="hPx"></span>
       <span class="chg" id="hChg"></span>
+      <button class="tbtn" id="cmpBtn" title="Zweiten Wert als Linie über den Chart legen, auf den Anfang der Ansicht normiert">Vergleich</button>
       <div class="seg lay" id="lay" role="group" aria-label="Anzahl der Charts"><button data-n="1" aria-pressed="true" title="Ein Chart">1</button><button data-n="2" aria-pressed="false" title="Zwei Charts nebeneinander">2</button><button data-n="4" aria-pressed="false" title="Vier Charts: Hauptchart plus drei kleine">4</button></div>
       <div class="ohlc" id="hOhlc"></div>
     </div>
@@ -783,12 +784,12 @@ async function load(){
     if(want!==kOf(cur)+"|"+interval) return;
     if(!b.length) throw {code:"tool_error",server:cur.src==="ib"?IB:TD,message:"Keine Kursdaten erhalten."};
     bars = b;
-    msg(""); paint(); loadQuote(); ensureHtf();
+    msg(""); paint(); loadQuote(); ensureHtf(); loadCompare();
     if(cur.src==="ib") $("hName").textContent=(cur.name||"")+(ibInfo.month?" · Kontrakt "+ibInfo.month.slice(4)+"/"+ibInfo.month.slice(0,4):"")+" · IBKR"+(ibInfo.delayed?" · "+Math.round(ibInfo.delayed/60)+" Min. verzögert":"");
   }catch(e){ if(want===kOf(cur)+"|"+interval) msg(errText(e)); }
 }
 function paint(keepRange){
-  candles.setData(bars); renderIndicators(); renderDrawings();
+  candles.setData(bars); renderIndicators(); renderDrawings(); renderCompare();
   if(!keepRange){ const rng={from:Math.max(0,bars.length-160),to:bars.length+4};
     requestAnimationFrame(()=>requestAnimationFrame(()=>main.timeScale().setVisibleLogicalRange(rng))); }
   const last=bars[bars.length-1], prev=bars[bars.length-2]; showOhlc(last);
@@ -1107,13 +1108,43 @@ function buildMinis(){
 document.querySelectorAll("#lay button").forEach(b=>b.onclick=()=>{ multi.n=+b.dataset.n; buildMinis(); loadMinis(); });
 if(![1,2,4].includes(multi.n)) multi.n=1;
 
+/* ---------- Compare overlay: a second symbol as a line on the main chart, rebased to the start of the visible range ---------- */
+let cmpSym = store.get("cmp", null), cmpSeries = null, cmpBars = [], cmpKey = "";
+const cmpTag = () => cmpSym ? kOf(cmpSym)+"|"+interval : "";
+function cmpLabel(){ const b=$("cmpBtn"); b.textContent=cmpSym?"Vergleich: "+cmpSym.symbol:"Vergleich"; b.setAttribute("aria-pressed",String(!!cmpSym)); }
+async function loadCompare(stale){
+  cmpLabel(); if(!cmpSym){ cmpBars=[]; renderCompare(); return; }
+  const tag=cmpTag();
+  try{ const b = live ? await fetchBars(cmpSym, interval, interval==="1month"?240:800, stale||60000) : demoBars().map((x,i)=>({...x,close:x.close*(1.15+Math.sin(i/18)*.06)}));
+    if(tag!==cmpTag()) return; cmpBars=b; cmpKey=tag;
+  }catch(e){ if(tag!==cmpTag()) return; cmpBars=[]; cmpKey=""; toastInfo("Vergleich "+cmpSym.symbol+": "+errText(e)); }
+  renderCompare();
+}
+function renderCompare(){
+  if(cmpSeries){ try{ main.removeSeries(cmpSeries); }catch(e){} cmpSeries=null; }
+  if(!cmpSym||!cmpBars.length||!bars.length||cmpKey!==cmpTag()) return;
+  const daily=/day|week|month/.test(interval), key=t=>daily?Math.floor(t/86400):t, pts=[]; let j=-1;
+  for(let i=0;i<bars.length;i++){ while(j+1<cmpBars.length&&key(cmpBars[j+1].time)<=key(bars[i].time)) j++; if(j>=0&&bars[i].time-cmpBars[j].time<(daily?6*86400:2*86400)) pts.push({i,t:bars[i].time,v:cmpBars[j].close}); }
+  const from=Math.max(0,bars.length-160), base=pts.find(p=>p.i>=from)||pts[0]; if(!base||!base.v) return;
+  const f=bars[base.i].close/base.v;
+  cmpSeries=line(main,"#e0a020",1.8,{lastValueVisible:true,priceLineVisible:false,title:cmpSym.symbol});
+  cmpSeries.setData(pts.map(p=>({time:p.t,value:p.v*f})));
+}
+$("cmpBtn").onclick=()=>{
+  const all=[...new Map(lists.flatMap(l=>l.items).filter(x=>!x.section).map(x=>[kOf(x),x])).values()];
+  dialog("Vergleichswert",`<p>Der Wert wird als orange Linie über den Chart gelegt und am Anfang der sichtbaren Ansicht auf den Kurs des Hauptcharts normiert. So siehst du, wer stärker läuft.</p>
+    <select id="cmpSel"><option value="">Kein Vergleich</option>${all.map((x,i)=>`<option value="${i}"${cmpSym&&kOf(x)===kOf(cmpSym)?" selected":""}>${esc(x.symbol)}${x.name&&x.name!==x.symbol?" · "+esc(String(x.name).slice(0,30)):""}</option>`).join("")}</select>`,"Übernehmen",b=>{
+    const v=b.querySelector("#cmpSel").value; cmpSym=v===""?null:symOf(all[+v]); store.set("cmp",cmpSym); loadCompare(); });
+};
+cmpLabel();
+
 /* ---------- Auto refresh: chart each minute, plus up to 3 other symbols with open alerts ---------- */
 let rr=0;
 async function refresh(){
   if(!live||document.hidden) return;
   const sym={...cur}, iv=interval;
   try{ const b=await fetchBars(sym, iv, iv==="1month"?240:800, 45000);
-    if(sameSym(sym,cur)&&iv===interval&&b.length){ bars=b; paint(true); } }catch(e){}
+    if(sameSym(sym,cur)&&iv===interval&&b.length){ bars=b; paint(true); loadCompare(45000); } }catch(e){}
   loadQuote();
   await updatePrices();
   await loadMinis(45000);
