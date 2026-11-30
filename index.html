@@ -120,7 +120,7 @@ dialog.dlg::backdrop{background:rgba(0,0,0,.45)}
 .legend{display:flex;flex-wrap:wrap;gap:2px 12px;max-width:calc(100% - 80px)}
 .stage{flex:1;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}
 .stage.n2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .stage.n4{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
-.lay{align-self:center} #cmpBtn{margin-left:auto;align-self:center;padding:4px 9px}
+.lay{align-self:center} #cmpBtn{margin-left:8px;align-self:center;padding:4px 9px} #vpBtn{align-self:center;padding:4px 9px}
 .minis{display:grid;grid-auto-rows:minmax(0,1fr);min-height:0;border-left:1px solid var(--line)}
 .mini{display:flex;flex-direction:column;min-height:0;border-bottom:1px solid var(--line)} .mini:last-child{border-bottom:0}
 .mh{display:flex;align-items:center;gap:5px;padding:5px 8px;font-size:12px;white-space:nowrap}
@@ -214,6 +214,7 @@ a{color:var(--accent)}
       <span class="n" id="hName"></span>
       <span class="px" id="hPx"></span>
       <span class="chg" id="hChg"></span>
+      <button class="tbtn" id="vpBtn" aria-pressed="false" title="Volumenprofil: zeigt, auf welchen Preisen im sichtbaren Bereich am meisten gehandelt wurde" style="margin-left:auto">Profil</button>
       <button class="tbtn" id="cmpBtn" title="Zweiten Wert als Linie über den Chart legen, auf den Anfang der Ansicht normiert">Vergleich</button>
       <div class="seg lay" id="lay" role="group" aria-label="Anzahl der Charts"><button data-n="1" aria-pressed="true" title="Ein Chart">1</button><button data-n="2" aria-pressed="false" title="Zwei Charts nebeneinander">2</button><button data-n="4" aria-pressed="false" title="Vier Charts: Hauptchart plus drei kleine">4</button></div>
       <div class="ohlc" id="hOhlc"></div>
@@ -1137,6 +1138,29 @@ $("cmpBtn").onclick=()=>{
     const v=b.querySelector("#cmpSel").value; cmpSym=v===""?null:symOf(all[+v]); store.set("cmp",cmpSym); loadCompare(); });
 };
 cmpLabel();
+
+/* ---------- Volume profile (visible range): horizontal histogram of traded volume per price level ---------- */
+let vpOn = store.get("vp", false);
+const vpPrim = {
+  attached(p){ this.chart=p.chart; this.series=p.series; this.req=p.requestUpdate; }, detached(){}, updateAllViews(){},
+  redraw(){ if(this.req) this.req(); },
+  paneViews(){ const self=this; return [{ zOrder:()=>"bottom", renderer:()=>({ draw(target){ target.useMediaCoordinateSpace(({context:ctx, mediaSize})=>{
+    if(!vpOn||!self.chart||!bars.length) return; const r=self.chart.timeScale().getVisibleLogicalRange(); if(!r) return;
+    const i0=Math.max(0,Math.floor(r.from)), i1=Math.min(bars.length-1,Math.ceil(r.to)); if(i1-i0<2) return;
+    let lo=Infinity, hi=-Infinity; for(let i=i0;i<=i1;i++){ lo=Math.min(lo,bars[i].low); hi=Math.max(hi,bars[i].high); } if(!(hi>lo)) return;
+    const N=48, step=(hi-lo)/N, bins=new Array(N).fill(0);
+    for(let i=i0;i<=i1;i++){ const b=bars[i], v=b.volume||1, a=Math.min(N-1,Math.max(0,Math.floor((b.low-lo)/step))), z=Math.min(N-1,Math.max(0,Math.floor((b.high-lo)/step))); for(let k=a;k<=z;k++) bins[k]+=v/(z-a+1); }
+    const mx=Math.max(...bins), poc=bins.indexOf(mx), W=mediaSize.width*0.28, acc=css("--accent");
+    for(let k=0;k<N;k++){ const y1=self.series.priceToCoordinate(lo+(k+1)*step), y2=self.series.priceToCoordinate(lo+k*step); if(y1==null||y2==null) continue;
+      const w=bins[k]/mx*W; ctx.fillStyle=k===poc?"#e0a02088":acc+"38"; ctx.fillRect(mediaSize.width-w,y1+0.5,w,Math.max(1,y2-y1-1)); }
+    const yp=self.series.priceToCoordinate(lo+(poc+.5)*step); if(yp!=null){ ctx.strokeStyle="#e0a020"; ctx.lineWidth=1; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(mediaSize.width-W,yp); ctx.lineTo(mediaSize.width,yp); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle="#e0a020"; ctx.font="11px IBM Plex Mono, monospace"; ctx.fillText("POC "+fmt(lo+(poc+.5)*step), mediaSize.width-W, yp-4); }
+  }); } }) }]; }
+};
+candles.attachPrimitive(vpPrim);
+function vpSync(){ $("vpBtn").setAttribute("aria-pressed",String(vpOn)); vpPrim.redraw(); }
+$("vpBtn").onclick=()=>{ vpOn=!vpOn; store.set("vp",vpOn); vpSync(); };
+vpSync();
 
 /* ---------- Auto refresh: chart each minute, plus up to 3 other symbols with open alerts ---------- */
 let rr=0;
