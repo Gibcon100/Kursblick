@@ -28,5 +28,6 @@ Twelve Data kennt keine echten Indizes (dafür ETFs wie QQQ, SPY, IWM, VIXY); WT
 Eine einzelne Datei: `index.html`. Charts mit [TradingView Lightweight Charts](https://github.com/tradingview/lightweight-charts) 4.2.0 (Apache-2.0); das TradingView-Logo im Chart ist die von der Lizenz verlangte Namensnennung.
 - Mehrfach-Charts: oben rechts im Chart-Kopf 1, 2 oder 4 Charts wählen. Neben dem Hauptchart (mit allen Indikatoren) erscheinen 1 bzw. 3 kompakte Charts, jeweils mit eigenem Wert (aus der aktuellen Watchlist) und eigenem Zeitrahmen. Der Pfeil lädt den Wert in den Hauptchart. Die Auswahl bleibt im Browser gespeichert.
 - Messen: Werkzeug „Messen“ in der Zeichenleiste. Start- und Endpunkt anklicken, es erscheinen Kursänderung, Prozent, Anzahl Kerzen und Dauer.
+- Parallelkanal: Werkzeug „Kanal“. Zwei Klicks setzen die Grundlinie, der dritte Klick die Kanalbreite; Mittellinie gestrichelt.
 - Vergleich: Button „Vergleich“ im Chart-Kopf legt einen zweiten Wert aus deinen Watchlists als orange Linie über den Chart. Er ist am Anfang der sichtbaren Ansicht auf den Kurs des Hauptcharts normiert, die Auswahl bleibt gespeichert.
 - Volumenprofil: Button „Profil“ im Chart-Kopf zeigt am rechten Rand, auf welchen Preisen im sichtbaren Bereich am meisten gehandelt wurde, inklusive POC (Preis mit dem höchsten Volumen). Passt sich beim Zoomen und Verschieben an.
