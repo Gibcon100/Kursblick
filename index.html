@@ -1110,6 +1110,7 @@ function buildMinis(){
     const vol=chart.addHistogramSeries({priceScaleId:"vol",priceFormat:{type:"volume"},lastValueVisible:false,priceLineVisible:false});
     chart.priceScale("vol").applyOptions({scaleMargins:{top:.82,bottom:0}}); candles.priceScale().applyOptions({scaleMargins:{top:.08,bottom:.22}});
     const m={el,chart,candles,vol,s:c.s,iv:c.iv}; minis.push(m); miniFill(m);
+    chart.subscribeCrosshairMove(p=>xhPush(chart,p.time??null));
     const si=el.querySelector(".mi"); MIV.forEach(([v,t])=>{ const o=document.createElement("option"); o.value=v; o.textContent=t; si.appendChild(o); }); si.value=m.iv;
     el.querySelector(".ms").onchange=e=>{ m.s=m.map[e.target.value]; m.ranged=false; miniSave(); loadMini(m); };
     si.onchange=e=>{ m.iv=e.target.value; m.ranged=false; miniSave(); loadMini(m); };
@@ -1117,6 +1118,16 @@ function buildMinis(){
   }
   miniSave();
 }
+/* Crosshair sync: hovering one chart puts a crosshair at the same time on the others */
+let xhBusy=false;
+function xhTarget(){ return [{chart:main,series:candles,get bars(){return bars;}},...minis.map(m=>({chart:m.chart,series:m.candles,bars:m.bars||[]}))]; }
+function xhPush(src,t){ if(xhBusy||minis.length===0) return; xhBusy=true;
+  try{ for(const o of xhTarget()){ if(o.chart===src) continue;
+    if(t==null){ o.chart.clearCrosshairPosition(); continue; }
+    const b=o.bars; let lo=0, hi=b.length-1, k=-1; while(lo<=hi){ const mid=(lo+hi)>>1; if(b[mid].time<=t){ k=mid; lo=mid+1; } else hi=mid-1; }
+    if(k<0||(k===b.length-1&&t-b[k].time>(b.length>1?(b[k].time-b[k-1].time)*2:0))) o.chart.clearCrosshairPosition(); else o.chart.setCrosshairPosition(b[k].close,b[k].time,o.series); } }
+  finally{ xhBusy=false; } }
+main.subscribeCrosshairMove(p=>xhPush(main,p.time??null));
 document.querySelectorAll("#lay button").forEach(b=>b.onclick=()=>{ multi.n=+b.dataset.n; buildMinis(); loadMinis(); });
 if(![1,2,4].includes(multi.n)) multi.n=1;
 
