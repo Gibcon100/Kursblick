@@ -30,5 +30,6 @@ Eine einzelne Datei: `index.html`. Charts mit [TradingView Lightweight Charts](h
 - Messen: Werkzeug „Messen“ in der Zeichenleiste. Start- und Endpunkt anklicken, es erscheinen Kursänderung, Prozent, Anzahl Kerzen und Dauer.
 - Parallelkanal: Werkzeug „Kanal“. Zwei Klicks setzen die Grundlinie, der dritte Klick die Kanalbreite; Mittellinie gestrichelt.
 - Crosshair-Sync: bei 2 oder 4 Ansichten erscheint der Fadenkreuz-Zeitpunkt in allen Charts gleichzeitig.
+- Log-Skala: Schalter „Log“ über dem Chart schaltet die Preisachse logarithmisch (wird gemerkt).
 - Vergleich: Button „Vergleich“ im Chart-Kopf legt einen zweiten Wert aus deinen Watchlists als orange Linie über den Chart. Er ist am Anfang der sichtbaren Ansicht auf den Kurs des Hauptcharts normiert, die Auswahl bleibt gespeichert.
 - Volumenprofil: Button „Profil“ im Chart-Kopf zeigt am rechten Rand, auf welchen Preisen im sichtbaren Bereich am meisten gehandelt wurde, inklusive POC (Preis mit dem höchsten Volumen). Passt sich beim Zoomen und Verschieben an.
