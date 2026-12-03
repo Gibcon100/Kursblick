@@ -215,7 +215,8 @@ a{color:var(--accent)}
       <span class="n" id="hName"></span>
       <span class="px" id="hPx"></span>
       <span class="chg" id="hChg"></span>
-      <button class="tbtn" id="vpBtn" aria-pressed="false" title="Volumenprofil: zeigt, auf welchen Preisen im sichtbaren Bereich am meisten gehandelt wurde" style="margin-left:auto">Profil</button>
+      <button class="tbtn" id="logBtn" aria-pressed="false" title="Logarithmische Preisskala (Prozentabstände gleich groß)" style="margin-left:auto">Log</button>
+      <button class="tbtn" id="vpBtn" aria-pressed="false" title="Volumenprofil: zeigt, auf welchen Preisen im sichtbaren Bereich am meisten gehandelt wurde">Profil</button>
       <button class="tbtn" id="cmpBtn" title="Zweiten Wert als Linie über den Chart legen, auf den Anfang der Ansicht normiert">Vergleich</button>
       <div class="seg lay" id="lay" role="group" aria-label="Anzahl der Charts"><button data-n="1" aria-pressed="true" title="Ein Chart">1</button><button data-n="2" aria-pressed="false" title="Zwei Charts nebeneinander">2</button><button data-n="4" aria-pressed="false" title="Vier Charts: Hauptchart plus drei kleine">4</button></div>
       <div class="ohlc" id="hOhlc"></div>
@@ -1183,6 +1184,10 @@ candles.attachPrimitive(vpPrim);
 function vpSync(){ $("vpBtn").setAttribute("aria-pressed",String(vpOn)); vpPrim.redraw(); }
 $("vpBtn").onclick=()=>{ vpOn=!vpOn; store.set("vp",vpOn); vpSync(); };
 vpSync();
+let logOn=store.get("log",false);
+function logSync(){ $("logBtn").setAttribute("aria-pressed",String(logOn)); candles.priceScale().applyOptions({mode:logOn?1:0}); }
+$("logBtn").onclick=()=>{ logOn=!logOn; store.set("log",logOn); logSync(); };
+logSync();
 
 /* ---------- Auto refresh: chart each minute, plus up to 3 other symbols with open alerts ---------- */
 let rr=0;
