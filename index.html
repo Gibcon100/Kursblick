@@ -177,14 +177,14 @@ a{color:var(--accent)}
     </div>
     <div class="seg" role="group" aria-label="Zeichenwerkzeuge">
       <button id="dCursor" aria-pressed="true" title="Zeiger">Zeiger</button>
-      <button id="dH" title="Horizontale Linie: einmal in den Chart klicken">Linie</button>
-      <button id="dT" title="Trendlinie: zwei Punkte anklicken">Trend</button>
-      <button id="dF" title="Fibonacci: Start- und Endpunkt anklicken">Fib</button>
-      <button id="dR" title="Rechteck: zwei Ecken anklicken">Box</button>
-      <button id="dC" title="Parallelkanal: zwei Punkte für die Grundlinie, dritter Klick setzt die Kanalbreite">Kanal</button>
-      <button id="dM" title="Messen: Start- und Endpunkt anklicken, zeigt Kursänderung, Prozent, Kerzen und Dauer">Messen</button>
-      <button id="dX" title="Text: Stelle anklicken, Text eingeben, Enter">Text</button>
-      <button id="dA" title="Preisalarm: Preis im Chart anklicken">Alarm</button>
+      <button id="dH" title="Horizontale Linie: einmal in den Chart klicken (Alt+H)">Linie</button>
+      <button id="dT" title="Trendlinie: zwei Punkte anklicken (Alt+T)">Trend</button>
+      <button id="dF" title="Fibonacci: Start- und Endpunkt anklicken (Alt+F)">Fib</button>
+      <button id="dR" title="Rechteck: zwei Ecken anklicken (Alt+R)">Box</button>
+      <button id="dC" title="Parallelkanal: zwei Punkte für die Grundlinie, dritter Klick setzt die Kanalbreite (Alt+C)">Kanal</button>
+      <button id="dM" title="Messen: Start- und Endpunkt anklicken, zeigt Kursänderung, Prozent, Kerzen und Dauer (Alt+M)">Messen</button>
+      <button id="dX" title="Text: Stelle anklicken, Text eingeben, Enter (Alt+X)">Text</button>
+      <button id="dA" title="Preisalarm: Preis im Chart anklicken (Alt+A)">Alarm</button>
     </div>
     <button class="tbtn" id="dUndo" title="Letzte Zeichnung entfernen" aria-label="Letzte Zeichnung entfernen">↶</button>
     <button class="tbtn" id="dClear" title="Alle Zeichnungen dieses Werts löschen">Löschen</button>
@@ -614,6 +614,12 @@ function renderDrawings(){
 const TOOLS=[["dCursor","cursor"],["dH","h"],["dT","t"],["dF","f"],["dR","r"],["dM","m"],["dC","c"],["dX","x"],["dA","a"]];
 function setTool(t){ tool=t; pending=null; pendingPreview=null; chPend=[]; drawPrim.set(drawPrim.items); TOOLS.forEach(([id,k])=>$(id).setAttribute("aria-pressed",String(k===t))); }
 TOOLS.forEach(([id,k])=>$(id).onclick=()=>setTool(k));
+/* Shortcuts: Alt + letter picks a drawing tool (like TradingView), Esc goes back to the cursor */
+const TOOL_KEYS={KeyH:"h",KeyT:"t",KeyF:"f",KeyR:"r",KeyM:"m",KeyC:"c",KeyX:"x",KeyA:"a"};
+document.addEventListener("keydown",e=>{
+  if(e.target.closest&&e.target.closest("input,select,textarea,dialog")) return;
+  if(e.key==="Escape"&&tool!=="cursor"){ setTool("cursor"); return; }
+  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&TOOL_KEYS[e.code]){ e.preventDefault(); setTool(TOOL_KEYS[e.code]); } });
 $("dClear").onclick=()=>{ store.set(dKey(),[]); renderDrawings(); };
 $("dUndo").onclick=()=>{ const l=store.get(dKey(),[]); l.pop(); store.set(dKey(),l); renderDrawings(); };
 function addDrawing(d){ const l=store.get(dKey(),[]); l.push(d); store.set(dKey(),l); renderDrawings(); setTool("cursor"); }
