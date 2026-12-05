@@ -32,5 +32,6 @@ Eine einzelne Datei: `index.html`. Charts mit [TradingView Lightweight Charts](h
 - Crosshair-Sync: bei 2 oder 4 Ansichten erscheint der Fadenkreuz-Zeitpunkt in allen Charts gleichzeitig.
 - Log-Skala: Schalter „Log“ über dem Chart schaltet die Preisachse logarithmisch (wird gemerkt).
 - Tastenkürzel: Alt+H/T/F/R/C/M/X/A wählt das Zeichenwerkzeug (Linie, Trend, Fib, Box, Kanal, Messen, Text, Alarm), Esc zurück zum Zeiger.
+- Strahl: Werkzeug „Strahl“ (Alt+S). Zwei Klicks, die Linie läuft nach rechts weiter.
 - Vergleich: Button „Vergleich“ im Chart-Kopf legt einen zweiten Wert aus deinen Watchlists als orange Linie über den Chart. Er ist am Anfang der sichtbaren Ansicht auf den Kurs des Hauptcharts normiert, die Auswahl bleibt gespeichert.
 - Volumenprofil: Button „Profil“ im Chart-Kopf zeigt am rechten Rand, auf welchen Preisen im sichtbaren Bereich am meisten gehandelt wurde, inklusive POC (Preis mit dem höchsten Volumen). Passt sich beim Zoomen und Verschieben an.

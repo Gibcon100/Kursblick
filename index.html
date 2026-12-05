@@ -37,7 +37,7 @@ button{cursor:pointer}
 .results .sym{font-family:var(--f-num);font-weight:500}
 .results .ex{color:var(--muted);font-size:12px}
 .seg{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
-.seg button{background:none;border:0;padding:5px 5px;font-family:var(--f-num);font-size:12.5px;color:var(--muted)}
+.seg button{background:none;border:0;padding:5px 4px;font-family:var(--f-num);font-size:12px;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--chip);color:var(--fg)}
 .tbtn{background:none;border:1px solid var(--line);border-radius:4px;padding:5px 9px;font-size:12.5px;color:var(--muted)}
 .tbtn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
@@ -179,6 +179,7 @@ a{color:var(--accent)}
       <button id="dCursor" aria-pressed="true" title="Zeiger">Zeiger</button>
       <button id="dH" title="Horizontale Linie: einmal in den Chart klicken (Alt+H)">Linie</button>
       <button id="dT" title="Trendlinie: zwei Punkte anklicken (Alt+T)">Trend</button>
+      <button id="dY" title="Strahl: zwei Punkte, die Linie läuft nach rechts weiter (Alt+S)">Strahl</button>
       <button id="dF" title="Fibonacci: Start- und Endpunkt anklicken (Alt+F)">Fib</button>
       <button id="dR" title="Rechteck: zwei Ecken anklicken (Alt+R)">Box</button>
       <button id="dC" title="Parallelkanal: zwei Punkte für die Grundlinie, dritter Klick setzt die Kanalbreite (Alt+C)">Kanal</button>
@@ -590,6 +591,11 @@ const drawPrim = {
         ctx.fillStyle=acc+"1a"; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.lineTo(x2,y4); ctx.lineTo(x1,y3); ctx.closePath(); ctx.fill();
         ctx.strokeStyle=acc; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.moveTo(x1,y3); ctx.lineTo(x2,y4); ctx.stroke();
         ctx.lineWidth=1; ctx.setLineDash([4,3]); ctx.beginPath(); ctx.moveTo(x1,(y1+y3)/2); ctx.lineTo(x2,(y2+y4)/2); ctx.stroke(); ctx.setLineDash([]); }
+      if(d.kind==="y"){ const x1=x(d.t1), x2=x(d.t2), y1=y(d.p1), y2=y(d.p2); if([x1,x2,y1,y2].some(v=>v==null)||x1===x2) continue;
+        const right=mediaSize.width, k=(y2-y1)/(x2-x1), ex=Math.max(x1,x2)<right?right:Math.max(x1,x2);
+        const sx=x1<x2?x1:x2, sy=x1<x2?y1:y2;
+        ctx.strokeStyle=acc; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(ex,sy+k*(ex-sx)); ctx.stroke();
+        ctx.fillStyle=acc; for(const [xx,yy] of [[x1,y1],[x2,y2]]){ ctx.beginPath(); ctx.arc(xx,yy,3,0,Math.PI*2); ctx.fill(); } }
       if(d.kind==="x"){ const xx=x(d.t), yy=y(d.p); if(xx==null||yy==null) continue; ctx.font="13px IBM Plex Sans, sans-serif"; ctx.fillStyle=fg; ctx.fillText(d.text, xx, yy); ctx.font="11px IBM Plex Mono, monospace"; }
     }
     if(chPend.length===2){ const a=chPend[0], b=chPend[1], xa=x(a.t), xb=x(b.t), ya=y(a.p), yb=y(b.p);
@@ -609,13 +615,13 @@ function renderDrawings(){
   }
   for(const a of alerts.filter(a=>sameSym(a,cur)&&!a.hit))
     drawn.push({kind:"a", obj:candles.createPriceLine({price:a.price,color:"#e0a020",lineWidth:1,lineStyle:2,axisLabelVisible:true,title:"Alarm"})});
-  drawPrim.set(list.filter(d=>d.kind==="r"||d.kind==="f"||d.kind==="x"||d.kind==="m"||d.kind==="c"));
+  drawPrim.set(list.filter(d=>d.kind==="r"||d.kind==="f"||d.kind==="x"||d.kind==="m"||d.kind==="c"||d.kind==="y"));
 }
-const TOOLS=[["dCursor","cursor"],["dH","h"],["dT","t"],["dF","f"],["dR","r"],["dM","m"],["dC","c"],["dX","x"],["dA","a"]];
+const TOOLS=[["dCursor","cursor"],["dH","h"],["dT","t"],["dF","f"],["dR","r"],["dM","m"],["dC","c"],["dY","y"],["dX","x"],["dA","a"]];
 function setTool(t){ tool=t; pending=null; pendingPreview=null; chPend=[]; drawPrim.set(drawPrim.items); TOOLS.forEach(([id,k])=>$(id).setAttribute("aria-pressed",String(k===t))); }
 TOOLS.forEach(([id,k])=>$(id).onclick=()=>setTool(k));
 /* Shortcuts: Alt + letter picks a drawing tool (like TradingView), Esc goes back to the cursor */
-const TOOL_KEYS={KeyH:"h",KeyT:"t",KeyF:"f",KeyR:"r",KeyM:"m",KeyC:"c",KeyX:"x",KeyA:"a"};
+const TOOL_KEYS={KeyH:"h",KeyT:"t",KeyF:"f",KeyR:"r",KeyM:"m",KeyC:"c",KeyS:"y",KeyX:"x",KeyA:"a"};
 document.addEventListener("keydown",e=>{
   if(e.target.closest&&e.target.closest("input,select,textarea,dialog")) return;
   if(e.key==="Escape"&&tool!=="cursor"){ setTool("cursor"); return; }
