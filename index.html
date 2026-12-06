@@ -187,7 +187,7 @@ a{color:var(--accent)}
       <button id="dX" title="Text: Stelle anklicken, Text eingeben, Enter (Alt+X)">Text</button>
       <button id="dA" title="Preisalarm: Preis im Chart anklicken (Alt+A)">Alarm</button>
     </div>
-    <button class="tbtn" id="dUndo" title="Letzte Zeichnung entfernen" aria-label="Letzte Zeichnung entfernen">↶</button>
+    <button class="tbtn" id="dUndo" title="Letzte Zeichnung entfernen (Strg+Z)" aria-label="Letzte Zeichnung entfernen">↶</button>
     <button class="tbtn" id="dClear" title="Alle Zeichnungen dieses Werts löschen">Löschen</button>
     <button class="tbtn" id="wlAdd" title="Zur Watchlist hinzufügen">+ Liste</button>
     <div class="mode"><span class="dot" id="dot"></span><span id="modeTxt">Verbinde…</span></div>
@@ -625,6 +625,7 @@ const TOOL_KEYS={KeyH:"h",KeyT:"t",KeyF:"f",KeyR:"r",KeyM:"m",KeyC:"c",KeyS:"y",
 document.addEventListener("keydown",e=>{
   if(e.target.closest&&e.target.closest("input,select,textarea,dialog")) return;
   if(e.key==="Escape"&&tool!=="cursor"){ setTool("cursor"); return; }
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.code==="KeyZ"){ e.preventDefault(); $("dUndo").click(); return; }
   if(e.altKey&&!e.ctrlKey&&!e.metaKey&&TOOL_KEYS[e.code]){ e.preventDefault(); setTool(TOOL_KEYS[e.code]); } });
 $("dClear").onclick=()=>{ store.set(dKey(),[]); renderDrawings(); };
 $("dUndo").onclick=()=>{ const l=store.get(dKey(),[]); l.pop(); store.set(dKey(),l); renderDrawings(); };
