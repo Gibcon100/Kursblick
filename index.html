@@ -216,7 +216,7 @@ a{color:var(--accent)}
       <span class="n" id="hName"></span>
       <span class="px" id="hPx"></span>
       <span class="chg" id="hChg"></span>
-      <button class="tbtn" id="logBtn" aria-pressed="false" title="Logarithmische Preisskala (Prozentabstände gleich groß)" style="margin-left:auto">Log</button>
+      <button class="tbtn" id="logBtn" aria-pressed="false" title="Preisskala wechseln" style="margin-left:auto">Lin</button>
       <button class="tbtn" id="vpBtn" aria-pressed="false" title="Volumenprofil: zeigt, auf welchen Preisen im sichtbaren Bereich am meisten gehandelt wurde">Profil</button>
       <button class="tbtn" id="cmpBtn" title="Zweiten Wert als Linie über den Chart legen, auf den Anfang der Ansicht normiert">Vergleich</button>
       <div class="seg lay" id="lay" role="group" aria-label="Anzahl der Charts"><button data-n="1" aria-pressed="true" title="Ein Chart">1</button><button data-n="2" aria-pressed="false" title="Zwei Charts nebeneinander">2</button><button data-n="4" aria-pressed="false" title="Vier Charts: Hauptchart plus drei kleine">4</button></div>
@@ -1197,9 +1197,11 @@ candles.attachPrimitive(vpPrim);
 function vpSync(){ $("vpBtn").setAttribute("aria-pressed",String(vpOn)); vpPrim.redraw(); }
 $("vpBtn").onclick=()=>{ vpOn=!vpOn; store.set("vp",vpOn); vpSync(); };
 vpSync();
-let logOn=store.get("log",false);
-function logSync(){ $("logBtn").setAttribute("aria-pressed",String(logOn)); candles.priceScale().applyOptions({mode:logOn?1:0}); }
-$("logBtn").onclick=()=>{ logOn=!logOn; store.set("log",logOn); logSync(); };
+/* Price scale: 0 linear, 1 logarithmic, 2 percent (one button cycles through them) */
+const SCALES=[["Lin","Preisskala: linear. Klick wechselt zu logarithmisch"],["Log","Preisskala: logarithmisch (Prozentabstände gleich groß). Klick wechselt zu Prozent"],["%","Preisskala: Prozent seit dem ersten sichtbaren Wert. Klick wechselt zu linear"]];
+let scaleMode=(v=>v===true?1:[0,1,2].includes(v)?v:0)(store.get("log",0));
+function logSync(){ const b=$("logBtn"); b.textContent=SCALES[scaleMode][0]; b.title=SCALES[scaleMode][1]; b.setAttribute("aria-pressed",String(scaleMode>0)); candles.priceScale().applyOptions({mode:scaleMode}); }
+$("logBtn").onclick=()=>{ scaleMode=(scaleMode+1)%3; store.set("log",scaleMode); logSync(); };
 logSync();
 
 /* ---------- Auto refresh: chart each minute, plus up to 3 other symbols with open alerts ---------- */

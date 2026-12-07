@@ -30,7 +30,7 @@ Eine einzelne Datei: `index.html`. Charts mit [TradingView Lightweight Charts](h
 - Messen: Werkzeug „Messen“ in der Zeichenleiste. Start- und Endpunkt anklicken, es erscheinen Kursänderung, Prozent, Anzahl Kerzen und Dauer.
 - Parallelkanal: Werkzeug „Kanal“. Zwei Klicks setzen die Grundlinie, der dritte Klick die Kanalbreite; Mittellinie gestrichelt.
 - Crosshair-Sync: bei 2 oder 4 Ansichten erscheint der Fadenkreuz-Zeitpunkt in allen Charts gleichzeitig.
-- Log-Skala: Schalter „Log“ über dem Chart schaltet die Preisachse logarithmisch (wird gemerkt).
+- Preisskala: Schalter über dem Chart wechselt Lin → Log → % (wird gemerkt).
 - Tastenkürzel: Alt+H/T/F/R/C/M/X/A wählt das Zeichenwerkzeug (Linie, Trend, Fib, Box, Kanal, Messen, Text, Alarm), Esc zurück zum Zeiger.
 - Strahl: Werkzeug „Strahl“ (Alt+S). Zwei Klicks, die Linie läuft nach rechts weiter.
 - Strg/Cmd+Z nimmt die letzte Zeichnung zurück (wie der ↶-Knopf).
