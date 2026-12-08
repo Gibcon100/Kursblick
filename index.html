@@ -166,7 +166,7 @@ a{color:var(--accent)}
       <input id="q" type="search" placeholder="Ticker oder Name suchen…" autocomplete="off" aria-label="Wertpapier suchen">
       <div class="results" id="results" hidden></div>
     </div>
-    <div class="seg" id="tf" role="group" aria-label="Zeitrahmen">
+    <div class="seg" id="tf" role="group" aria-label="Zeitrahmen" title="Zeitrahmen (Tasten 1 bis 7)">
       <button data-i="15min">15m</button><button data-i="30min">30m</button><button data-i="1h">1h</button><button data-i="4h">4h</button>
       <button data-i="1day" aria-pressed="true">1T</button><button data-i="1week">1W</button><button data-i="1month">1M</button>
     </div>
@@ -626,7 +626,9 @@ document.addEventListener("keydown",e=>{
   if(e.target.closest&&e.target.closest("input,select,textarea,dialog")) return;
   if(e.key==="Escape"&&tool!=="cursor"){ setTool("cursor"); return; }
   if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.code==="KeyZ"){ e.preventDefault(); $("dUndo").click(); return; }
-  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&TOOL_KEYS[e.code]){ e.preventDefault(); setTool(TOOL_KEYS[e.code]); } });
+  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&TOOL_KEYS[e.code]){ e.preventDefault(); setTool(TOOL_KEYS[e.code]); return; }
+  /* Digits 1-7 pick the timeframe in the order of the buttons (15m ... 1M) */
+  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&/^[1-7]$/.test(e.key)){ const b=$("tf").querySelectorAll("button")[+e.key-1]; if(b) b.click(); } });
 $("dClear").onclick=()=>{ store.set(dKey(),[]); renderDrawings(); };
 $("dUndo").onclick=()=>{ const l=store.get(dKey(),[]); l.pop(); store.set(dKey(),l); renderDrawings(); };
 function addDrawing(d){ const l=store.get(dKey(),[]); l.push(d); store.set(dKey(),l); renderDrawings(); setTool("cursor"); }
