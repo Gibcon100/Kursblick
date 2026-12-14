@@ -111,7 +111,7 @@ dialog.dlg::backdrop{background:rgba(0,0,0,.45)}
 .head .n{color:var(--muted)}
 .head .px{font-family:var(--f-num);font-size:18px;font-variant-numeric:tabular-nums}
 .chg{font-family:var(--f-num);font-variant-numeric:tabular-nums}
-.chg.up{color:var(--up)} .chg.down{color:var(--down)}
+.chg.up{color:var(--up)} .chg.down{color:var(--down)} .kv dd.up{color:var(--up)} .kv dd.down{color:var(--down)}
 .ohlc{font-family:var(--f-num);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;width:100%}
 .charts{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
 #c-main{flex:1;min-height:260px}
@@ -199,7 +199,7 @@ a{color:var(--accent)}
       <button class="tbtn" id="wlMenuBtn" aria-expanded="false" aria-label="Listen verwalten" title="Listen verwalten">⋯</button>
       <div class="wl-menu" id="wlMenu" hidden>
         <button data-a="new">Neue Liste…</button><button data-a="ren">Liste umbenennen…</button><button data-a="sec">Abschnitt hinzufügen…</button>
-        <hr><button data-a="tv">Aus TradingView importieren…</button><button data-a="ibk">IBKR-Watchlists importieren…</button><button data-a="exp">Als TradingView-Liste exportieren…</button>
+        <hr><button data-a="tv">Aus TradingView importieren…</button><button data-a="ibk">IBKR-Watchlists importieren…</button><button data-a="earn">Earnings der Liste (14 Tage)…</button><button data-a="exp">Als TradingView-Liste exportieren…</button>
         <hr><button data-a="del">Liste löschen…</button>
       </div>
     </div>
@@ -251,7 +251,7 @@ a{color:var(--accent)}
 <script>
 (() => {
 const LWC = window.LightweightCharts;
-const TD = "Twelve Data", IB = "Interactive Brokers";
+const TD = "Twelve Data", IB = "Interactive Brokers", FM = "FMP";
 const $ = id => document.getElementById(id);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const store = {
@@ -721,15 +721,23 @@ async function ib(tool, input, staleMs=60000){
   let pl = res.payload; if(typeof pl==="string"){ try{ pl=JSON.parse(pl); }catch(e){ throw {code:"tool_error",server:IB,message:pl}; } }
   return pl;
 }
+async function fmp(tool, input, staleMs=300000){
+  let res; try{ res = await mcp.callTool(FM, tool, input, {cache:{staleTime:staleMs,gcTime:Math.max(staleMs,600000)}}); }
+  catch(e){ if(e&&typeof e==="object") e.server=FM; throw e; }
+  let pl = res.payload; if(pl&&pl.result!==undefined&&Object.keys(pl).length===1) pl=pl.result;
+  if(typeof pl==="string"){ try{ pl=JSON.parse(pl); }catch(e){ throw {code:"tool_error",server:FM,message:pl}; } }
+  return pl;
+}
+const FMX = {SPX:"^GSPC",INDU:"^DJI",RUT:"^RUT",VIX:"^VIX",NDX:"^NDX",DAX:"^GDAXI",HSI:"^HSI"};
 function errText(e){
-  const ibk = e&&e.server===IB, n = ibk ? "Interactive Brokers" : "Twelve Data";
+  const ibk = e&&e.server===IB, fm = e&&e.server===FM, n = fm ? "FMP" : ibk ? "Interactive Brokers" : "Twelve Data";
   switch(e&&e.code){
     case "server_not_connected": return `Der ${n}-Connector ist nicht verbunden. Füge ihn in claude.ai unter Einstellungen → Connectors hinzu.`;
     case "needs_reauth": return `Die Anmeldung bei ${n} ist abgelaufen. Verbinde den Connector in claude.ai unter Einstellungen → Connectors neu.`;
     case "not_in_manifest": case "approval_required": return `Diese Seite darf ${n} noch nicht nutzen. Erlaube den Zugriff in der Abfrage oder im Berechtigungsmenü des Artifacts.`;
     case "selection_required": return `Es gibt mehrere ${n}-Connectors. Wähle einen in der Abfrage von claude.ai aus.`;
     case "server_unavailable": return `${n} antwortet gerade nicht. Versuche es in ein paar Sekunden noch einmal.`;
-    case "tool_error": return `${n} hat die Anfrage abgelehnt: ` + String(e.message||"").slice(0,200) + (ibk ? " (Oft: kein Marktdaten-Abo für diese Börse.)" : " (Oft: Börse nicht im Tarif enthalten oder Minutenlimit erreicht.)");
+    case "tool_error": return `${n} hat die Anfrage abgelehnt: ` + String(e.message||"").slice(0,200) + (fm ? " (Oft: Symbol im FMP-Tarif nicht enthalten.)" : ibk ? " (Oft: kein Marktdaten-Abo für diese Börse.)" : " (Oft: Börse nicht im Tarif enthalten oder Minutenlimit erreicht.)");
     default: return "Daten konnten nicht geladen werden ("+(e&&e.code||"Fehler")+").";
   }
 }
@@ -775,16 +783,33 @@ async function ibBars(s, iv, count, staleMs){
     .filter(x=>!isNaN(x.time)&&!isNaN(x.close)).sort((x,y)=>x.time-y.time);
   return b.filter((x,i)=>i===0||x.time!==b[i-1].time);
 }
+/* FMP index history is end-of-day closes only: daily candles are flat (O=H=L=C); weeks and months are folded from the days */
+async function fmpBars(s, iv){
+  const r=await fmp("indexes",{endpoint:"index-historical-price-eod-light",symbol:FMX[s.base]},3600000);
+  const d=(Array.isArray(r)?r:[]).map(x=>({time:toTime(x.date),c:+x.price,v:+x.volume||0})).filter(x=>!isNaN(x.time)&&!isNaN(x.c)).sort((a,b)=>a.time-b.time);
+  const out=[]; let key=null;
+  for(const x of d){ const dt=new Date(x.time*1000); const k=iv==="1day"?x.time:iv==="1week"?Math.floor((x.time/86400+3)/7):dt.getUTCFullYear()*12+dt.getUTCMonth();
+    const last=out[out.length-1];
+    if(last&&k===key){ last.high=Math.max(last.high,x.c); last.low=Math.min(last.low,x.c); last.close=x.c; last.volume+=x.v; }
+    else { out.push({time:x.time,open:x.c,high:x.c,low:x.c,close:x.c,volume:x.v}); key=k; } }
+  return out;
+}
 const snapRead = o => { if(!o) return null; const last=o.last&&o.last.price, ch=o.change||{}, pc=o["prior-close"]&&o["prior-close"].priorClose;
   if(last==null) return null; let d=ch.change, pp=ch.change_pct; if(d==null&&pc){ d=last-pc; pp=(last/pc-1)*100; } return {px:last, chg:d, pct:pp}; };
 async function quoteOf(s){
-  if(s.src==="ib"){ const c=await ibContract(s); const r=await ib("get_price_snapshot",{contract_id:c.conid,exchange:c.ex,market_data_names:["last","change","prior_close"]},20000);
-    return snapRead(r); }
+  if(s.src==="ib"){
+    try{ const c=await ibContract(s); const r=await ib("get_price_snapshot",{contract_id:c.conid,exchange:c.ex,market_data_names:["last","change","prior_close"]},20000);
+      const q=snapRead(r); if(q) return q; }catch(e){ if(!(s.sec==="IND"&&FMX[s.base])) throw e; }
+    if(s.sec==="IND"&&FMX[s.base]){ const r=await fmp("indexes",{endpoint:"index-quote",symbol:FMX[s.base]},60000), x=Array.isArray(r)?r[0]:null;
+      if(x&&x.price!=null) return {px:+x.price, chg:+x.change, pct:+x.changePercentage, name:x.name, exch:"FMP"}; }
+    return null; }
   const q=(await td("get_quote",{symbol:s.symbol,mic_code:s.mic},30000))[0]; if(!q) return null;
   return {px:+q.close, chg:+q.change, pct:+q.percent_change, cur:q.currency, name:q.name, exch:q.exchange};
 }
 async function fetchBars(s, iv, count, staleMs){
-  if(s.src==="ib") return ibBars(s, iv, count, staleMs);
+  if(s.src==="ib"){
+    try{ return await ibBars(s, iv, count, staleMs); }
+    catch(e){ if(s.sec==="IND"&&FMX[s.base]&&["1day","1week","1month"].includes(iv)){ const b=await fmpBars(s,iv); if(b.length) return b; } throw e; } }
   return rowsToBars(await td("get_time_series",{symbol:s.symbol,mic_code:s.mic,interval:iv,outputsize:count},staleMs));
 }
 const toTime = s => Math.floor(Date.parse(String(s).replace(" ","T")+(String(s).length<=10?"T00:00:00Z":"Z"))/1000);
@@ -834,6 +859,18 @@ async function loadQuote(){
 }
 
 /* ---------- Company panel ---------- */
+const dDE = d => { const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(d||""); return m?m[3]+"."+m[2]+"."+m[1]:"–"; };
+function earnHtml(rows){
+  const today=new Date().toISOString().slice(0,10), r=[...rows].sort((a,b)=>a.date<b.date?-1:1);
+  const nxt=r.find(x=>x.date>=today&&x.epsActual==null), prv=[...r].reverse().find(x=>x.epsActual!=null);
+  if(!nxt&&!prv) return "";
+  const days=nxt?Math.round((Date.parse(nxt.date)-Date.parse(today))/86400000):0;
+  let h=`<section><h3>Quartalszahlen</h3><dl class="kv">`;
+  if(nxt) h+=`<dt>Nächster Termin</dt><dd>${esc(dDE(nxt.date))} (${days===0?"heute":"in "+days+" T."})</dd>`+(nxt.epsEstimated!=null?`<dt>EPS erwartet</dt><dd>${fmt(+nxt.epsEstimated)}</dd>`:"")+(nxt.revenueEstimated!=null?`<dt>Umsatz erwartet</dt><dd>${big(+nxt.revenueEstimated)}</dd>`:"");
+  if(prv){ const sp=prv.epsEstimated?(prv.epsActual/prv.epsEstimated-1)*100:null;
+    h+=`<dt>Zuletzt (${esc(dDE(prv.date))})</dt><dd>EPS ${fmt(+prv.epsActual)} vs. ${prv.epsEstimated!=null?fmt(+prv.epsEstimated):"–"}</dd>`+(sp!=null?`<dt>Überraschung</dt><dd class="${sp>=0?"up":"down"}">${sp>=0?"+":""}${fmt(sp)} %</dd>`:""); }
+  return h+`</dl></section>`;
+}
 async function loadInfo(){
   const box=$("info");
   if(!live){ box.innerHTML=`<section><h3>Firma</h3><p class="note">Firmendaten kommen live aus Twelve Data, sobald der Connector für diese Seite freigegeben ist.</p></section>`; return; }
@@ -841,13 +878,15 @@ async function loadInfo(){
     box.innerHTML=`<section><p class="co"></p><div class="sub">${cur.sec==="FUT"?"Future, fortlaufend (Frontmonat)":"Index"} · Interactive Brokers</div>
       <dl class="kv" style="margin-top:10px"><dt>Börse</dt><dd>${c?c.ex:"–"}</dd>${c&&c.month?`<dt>Kontrakt</dt><dd>${c.month.slice(4)}/${c.month.slice(0,4)}</dd><dt>Letzter Handelstag</dt><dd>${c.ltd.slice(6)}.${c.ltd.slice(4,6)}.${c.ltd.slice(0,4)}</dd>`:""}
       <dt>Verzögerung</dt><dd>${ibInfo.key===kOf(cur)&&ibInfo.delayed?Math.round(ibInfo.delayed/60)+" Min.":"je nach Abo"}</dd></dl></section>
-      <section><p class="note">Kurse kommen über deinen Interactive-Brokers-Connector. Ohne Echtzeit-Abo für die Börse sind sie 10 bis 15 Minuten verzögert. Futures rollen 3 Tage vor dem letzten Handelstag automatisch auf den nächsten Kontrakt.</p></section>`;
+      <section><p class="note">Kurse kommen über deinen Interactive-Brokers-Connector (bei Indizes springt FMP ein, wenn IBKR nichts liefert; dann nur Tagesschlusskurse). Ohne Echtzeit-Abo für die Börse sind sie 10 bis 15 Minuten verzögert. Futures rollen 3 Tage vor dem letzten Handelstag automatisch auf den nächsten Kontrakt.</p></section>`;
     box.querySelector(".co").textContent=cur.name||cur.symbol; return; }
   box.innerHTML=`<section><p class="note">Lade Firmendaten für ${cur.symbol} …</p></section>`;
-  const [pr, st, q] = await Promise.allSettled([
+  const usq=!/\//.test(cur.symbol)&&(!cur.mic||/^(XNAS|XNGS|XNMS|XNCM|XNYS|ARCX|BATS|XASE)$/.test(cur.mic));
+  const [pr, st, q, er] = await Promise.allSettled([
     td("get_company_info",{symbol:cur.symbol,mic_code:cur.mic},86400000),
     td("get_statistics",{symbol:cur.symbol,mic_code:cur.mic},3600000),
-    td("get_quote",{symbol:cur.symbol,mic_code:cur.mic},30000)]);
+    td("get_quote",{symbol:cur.symbol,mic_code:cur.mic},30000),
+    usq?fmp("calendar",{endpoint:"earnings-company",symbol:cur.symbol},3600000):Promise.reject({code:"skip"})]);
   let html="";
   if(pr.status==="fulfilled"&&pr.value&&pr.value.name){ const p=pr.value;
     html+=`<section><p class="co"></p><div class="sub" id="iSub"></div><p class="desc" id="iDesc"></p>
@@ -862,7 +901,8 @@ async function loadInfo(){
       <section><h3>Fundamentaldaten (TTM)</h3><dl class="kv"><dt>Umsatz</dt><dd>${big(inc.revenue_ttm)}</dd><dt>Umsatzwachstum (Q, J/J)</dt><dd>${pct(inc.quarterly_revenue_growth)}</dd><dt>Gewinn</dt><dd>${big(inc.net_income_to_common_ttm)}</dd><dt>EPS</dt><dd>${fmt(inc.diluted_eps_ttm)}</dd><dt>Bruttomarge</dt><dd>${pct(f.gross_margin)}</dd><dt>Op. Marge</dt><dd>${pct(f.operating_margin)}</dd><dt>Nettomarge</dt><dd>${pct(f.profit_margin)}</dd><dt>Eigenkapitalrendite</dt><dd>${pct(f.return_on_equity_ttm)}</dd></dl></section>
       <section><h3>Aktie</h3><dl class="kv"><dt>Beta</dt><dd>${fmt(ps.beta)}</dd><dt>SMA 50 / 200</dt><dd>${fmt(ps.day_50_ma)} / ${fmt(ps.day_200_ma)}</dd><dt>Dividendenrendite</dt><dd>${pct(dv.forward_annual_dividend_yield)}</dd><dt>Ausschüttungsquote</dt><dd>${pct(dv.payout_ratio)}</dd><dt>Leerverkauft (Float)</dt><dd>${pct(ss.short_percent_of_shares_outstanding)}</dd><dt>Institutionen</dt><dd>${pct(ss.percent_held_by_institutions)}</dd></dl></section>`; }
   else if(st.status==="rejected") html+=`<section><h3>Kennzahlen</h3><p class="err">${errText(st.reason)}</p></section>`;
-  html+=`<section><p class="note">Quelle: Twelve Data über deinen Connector. Kurse je nach Tarif verzögert.</p></section>`;
+  if(er.status==="fulfilled"&&Array.isArray(er.value)&&er.value.length) html+=earnHtml(er.value);
+  html+=`<section><p class="note">Quelle: Twelve Data, Earnings-Termine von FMP, über deine Connectors. Kurse je nach Tarif verzögert.</p></section>`;
   box.innerHTML=html;
   if(pr.status==="fulfilled"&&pr.value&&pr.value.name){ const p=pr.value;
     box.querySelector(".co").textContent=p.name; $("iSub").textContent=[p.sector,p.industry,p.exchange].filter(Boolean).join(" · ");
@@ -1005,6 +1045,15 @@ const wlActions = {
       for(const f of files){ const items=tvParse(await f.text()); if(items.length){ lists.push({id:"l"+Date.now().toString(36)+made,name:(files.length===1&&nm)||f.name.replace(/\.txt$/i,""),items}); made++; } }
       if(txt.trim()){ const items=tvParse(txt); if(items.length){ lists.push({id:"l"+Date.now().toString(36)+"t",name:nm||"TradingView-Import",items}); made++; } }
       if(made){ curList=lists[lists.length-1].id; saveLists(); renderWatch(); updatePrices(); } }); },
+  async earn(){ if(!live) return dialog("Earnings-Kalender","<p>Dafür muss der FMP-Connector verbunden sein.</p>",null);
+    dialog("Earnings der Liste (14 Tage)",`<p class="note">Lade Termine …</p>`,null);
+    const from=new Date().toISOString().slice(0,10), to=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
+    try{ const r=await fmp("calendar",{endpoint:"earnings-calendar",from_date:from,to_date:to,limit:4000},1800000), rows=Array.isArray(r)?r:[];
+      const mine=new Set(L().items.filter(x=>!x.section&&x.src!=="ib").map(x=>String(x.symbol).toUpperCase()));
+      const hit=rows.filter(x=>mine.has(String(x.symbol).toUpperCase())).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.symbol<b.symbol?-1:1);
+      $("dlgB").innerHTML=hit.length?`<p class="note">Termine der Werte in „${esc(L().name)}“, Quelle FMP.</p><dl class="kv">${hit.map(x=>`<dt>${esc(dDE(x.date))}</dt><dd><b>${esc(x.symbol)}</b>${x.epsEstimated!=null?" · EPS erw. "+fmt(+x.epsEstimated):""}</dd>`).join("")}</dl>`
+        :`<p>In den nächsten 14 Tagen steht für keinen Wert dieser Liste ein Termin an (${rows.length} Termine im FMP-Kalender geprüft).</p>`;
+    }catch(e){ $("dlgB").innerHTML=`<p class="err">${esc(errText(e))}</p>`; } },
   async ibk(){ if(!live) return dialog("IBKR-Watchlists","<p>Dafür muss der Interactive-Brokers-Connector verbunden sein.</p>",null);
     dialog("IBKR-Watchlists importieren",`<p class="note">Lade deine Listen …</p>`,"Importieren",async b=>{ const ids=[...b.querySelectorAll("input:checked")].map(x=>x.value);
       for(const id of ids){ try{ const w=await ib("get_watchlist",{id},60000);
@@ -1224,7 +1273,7 @@ async function refresh(){
 }
 
 /* ---------- Boot ---------- */
-function setMode(m){ $("dot").className="dot "+(m==="live"?"live":"demo"); $("modeTxt").textContent=m==="live"?"Live: Twelve Data · IBKR":"Beispieldaten"; }
+function setMode(m){ $("dot").className="dot "+(m==="live"?"live":"demo"); $("modeTxt").textContent=m==="live"?"Live: Twelve Data · IBKR · FMP":"Beispieldaten"; }
 renderWatch(); renderAlerts(); buildMinis(); bars=demoBars(); paint(); $("hName").textContent="Beispieldaten, bis die Datenverbindung steht";
 (async()=>{
   try{ mcp = window.claude && window.claude.use ? await window.claude.use("mcp") : null; }catch(e){ mcp=null; }
