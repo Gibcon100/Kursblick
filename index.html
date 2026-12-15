@@ -837,12 +837,12 @@ async function load(){
     if(want!==kOf(cur)+"|"+interval) return;
     if(!b.length) throw {code:"tool_error",server:cur.src==="ib"?IB:TD,message:"Keine Kursdaten erhalten."};
     bars = b;
-    msg(""); paint(); loadQuote(); ensureHtf(); loadCompare();
+    msg(""); paint(); loadQuote(); ensureHtf(); loadCompare(); loadEarn();
     if(cur.src==="ib") $("hName").textContent=(cur.name||"")+(ibInfo.month?" · Kontrakt "+ibInfo.month.slice(4)+"/"+ibInfo.month.slice(0,4):"")+" · IBKR"+(ibInfo.delayed?" · "+Math.round(ibInfo.delayed/60)+" Min. verzögert":"");
   }catch(e){ if(want===kOf(cur)+"|"+interval) msg(errText(e)); }
 }
 function paint(keepRange){
-  candles.setData(bars); renderIndicators(); renderDrawings(); renderCompare();
+  candles.setData(bars); renderIndicators(); renderDrawings(); renderCompare(); paintEarn();
   if(!keepRange){ const rng={from:Math.max(0,bars.length-160),to:bars.length+4};
     requestAnimationFrame(()=>requestAnimationFrame(()=>main.timeScale().setVisibleLogicalRange(rng))); }
   const last=bars[bars.length-1], prev=bars[bars.length-2]; showOhlc(last);
@@ -859,6 +859,25 @@ async function loadQuote(){
 }
 
 /* ---------- Company panel ---------- */
+const isUS = s => s.src!=="ib"&&!/\//.test(s.symbol)&&(!s.mic||/^(XNAS|XNGS|XNMS|XNCM|XNYS|ARCX|BATS|XASE)$/.test(s.mic));
+/* Earnings markers on the chart: a dot on the bar of each reported quarter (green = EPS beat, red = miss), dates from FMP */
+const earnCache = {};
+function paintEarn(){
+  const rows=earnCache[cur.symbol]; if(!bars.length||!Array.isArray(rows)||!isUS(cur)){ candles.setMarkers([]); return; }
+  const last=bars[bars.length-1].time, seen=new Set(), mk=[];
+  for(const r of rows){ if(r.epsActual==null) continue; const t=toTime(r.date); if(isNaN(t)||t>last) continue;
+    let lo=0, hi=bars.length-1; while(lo<hi){ const m=(lo+hi+1)>>1; if(bars[m].time<=t+86399) lo=m; else hi=m-1; }
+    if(bars[lo].time>t+86399) continue;
+    const bt=bars[lo].time; if(seen.has(bt)) continue; seen.add(bt);
+    const beat=r.epsEstimated==null?null:+r.epsActual>=+r.epsEstimated;
+    mk.push({time:bt,position:"aboveBar",shape:"circle",color:beat==null?css("--muted"):beat?css("--up"):css("--down"),text:"E"}); }
+  candles.setMarkers(mk.sort((a,b)=>a.time-b.time));
+}
+async function loadEarn(){
+  const s={...cur}; if(!live||!isUS(s)){ candles.setMarkers([]); return; }
+  if(!earnCache[s.symbol]){ try{ const r=await fmp("calendar",{endpoint:"earnings-company",symbol:s.symbol},3600000); earnCache[s.symbol]=Array.isArray(r)?r:[]; }catch(e){ earnCache[s.symbol]=[]; } }
+  if(sameSym(s,cur)) paintEarn();
+}
 const dDE = d => { const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(d||""); return m?m[3]+"."+m[2]+"."+m[1]:"–"; };
 function earnHtml(rows){
   const today=new Date().toISOString().slice(0,10), r=[...rows].sort((a,b)=>a.date<b.date?-1:1);
@@ -881,7 +900,7 @@ async function loadInfo(){
       <section><p class="note">Kurse kommen über deinen Interactive-Brokers-Connector (bei Indizes springt FMP ein, wenn IBKR nichts liefert; dann nur Tagesschlusskurse). Ohne Echtzeit-Abo für die Börse sind sie 10 bis 15 Minuten verzögert. Futures rollen 3 Tage vor dem letzten Handelstag automatisch auf den nächsten Kontrakt.</p></section>`;
     box.querySelector(".co").textContent=cur.name||cur.symbol; return; }
   box.innerHTML=`<section><p class="note">Lade Firmendaten für ${cur.symbol} …</p></section>`;
-  const usq=!/\//.test(cur.symbol)&&(!cur.mic||/^(XNAS|XNGS|XNMS|XNCM|XNYS|ARCX|BATS|XASE)$/.test(cur.mic));
+  const usq=isUS(cur);
   const [pr, st, q, er] = await Promise.allSettled([
     td("get_company_info",{symbol:cur.symbol,mic_code:cur.mic},86400000),
     td("get_statistics",{symbol:cur.symbol,mic_code:cur.mic},3600000),
