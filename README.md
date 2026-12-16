@@ -39,3 +39,4 @@ Eine einzelne Datei: `index.html`. Charts mit [TradingView Lightweight Charts](h
 - Volumenprofil: Button „Profil“ im Chart-Kopf zeigt am rechten Rand, auf welchen Preisen im sichtbaren Bereich am meisten gehandelt wurde, inklusive POC (Preis mit dem höchsten Volumen). Passt sich beim Zoomen und Verschieben an.
 - FMP-Connector (Financial Modeling Prep): Quartalszahlen im Firmenpanel (nächster Termin, erwartetes EPS, letzte Überraschung) und im ⋯-Menü der Watchlist „Earnings der Liste (14 Tage)…“. Für Indizes (S&P 500, Dow, Russell 2000, VIX) springt FMP ein, wenn IBKR keine Daten liefert (Tagesschlusskurse). NDX und DAX gibt der aktuelle FMP-Tarif nicht her.
 - Earnings-Marker im Chart: Bei US-Aktien setzt FMP einen Punkt „E“ über die Kerze jedes gemeldeten Quartals (grün = EPS über Erwartung, rot = darunter).
+- Dividenden-Marker: Bei US-Aktien steht unter der Kerze des Ex-Dividenden-Tages ein blauer Punkt „D“ (FMP).
