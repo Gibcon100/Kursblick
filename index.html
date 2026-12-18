@@ -861,7 +861,7 @@ async function loadQuote(){
 /* ---------- Company panel ---------- */
 const isUS = s => s.src!=="ib"&&!/\//.test(s.symbol)&&(!s.mic||/^(XNAS|XNGS|XNMS|XNCM|XNYS|ARCX|BATS|XASE)$/.test(s.mic));
 /* Earnings markers on the chart: a dot on the bar of each reported quarter (green = EPS beat, red = miss), dates from FMP */
-const earnCache = {}, divCache = {};
+const earnCache = {}, divCache = {}, splitCache = {};
 function paintEarn(){
   const rows=earnCache[cur.symbol]||[]; if(!bars.length||!isUS(cur)){ candles.setMarkers([]); return; }
   const last=bars[bars.length-1].time, seen=new Set(), mk=[];
@@ -876,12 +876,18 @@ function paintEarn(){
     let lo=0, hi=bars.length-1; while(lo<hi){ const m=(lo+hi+1)>>1; if(bars[m].time<=t+86399) lo=m; else hi=m-1; }
     if(bars[lo].time>t+86399) continue;
     mk.push({time:bars[lo].time,position:"belowBar",shape:"circle",color:css("--accent"),text:"D"}); }
+  /* stock splits: an orange "S 4:1" over the bar */
+  for(const r of (splitCache[cur.symbol]||[])){ const t=toTime(r.date); if(isNaN(t)||t>last||!+r.numerator||!+r.denominator) continue;
+    let lo=0, hi=bars.length-1; while(lo<hi){ const m=(lo+hi+1)>>1; if(bars[m].time<=t+86399) lo=m; else hi=m-1; }
+    if(bars[lo].time>t+86399||bars[lo].time<t-8*86400) continue;
+    mk.push({time:bars[lo].time,position:"aboveBar",shape:"square",color:"#e0a020",text:"S "+r.numerator+":"+r.denominator}); }
   candles.setMarkers(mk.sort((a,b)=>a.time-b.time));
 }
 async function loadEarn(){
   const s={...cur}; if(!live||!isUS(s)){ candles.setMarkers([]); return; }
   if(!earnCache[s.symbol]){ try{ const r=await fmp("calendar",{endpoint:"earnings-company",symbol:s.symbol},3600000); earnCache[s.symbol]=Array.isArray(r)?r:[]; }catch(e){ earnCache[s.symbol]=[]; } }
   if(!divCache[s.symbol]){ try{ const r=await fmp("calendar",{endpoint:"dividends-company",symbol:s.symbol},3600000); divCache[s.symbol]=Array.isArray(r)?r:[]; }catch(e){ divCache[s.symbol]=[]; } }
+  if(!splitCache[s.symbol]){ try{ const r=await fmp("calendar",{endpoint:"splits-company",symbol:s.symbol},86400000); splitCache[s.symbol]=Array.isArray(r)?r:[]; }catch(e){ splitCache[s.symbol]=[]; } }
   if(sameSym(s,cur)) paintEarn();
 }
 const dDE = d => { const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(d||""); return m?m[3]+"."+m[2]+"."+m[1]:"–"; };
