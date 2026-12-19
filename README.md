@@ -41,3 +41,4 @@ Eine einzelne Datei: `index.html`. Charts mit [TradingView Lightweight Charts](h
 - Earnings-Marker im Chart: Bei US-Aktien setzt FMP einen Punkt „E“ über die Kerze jedes gemeldeten Quartals (grün = EPS über Erwartung, rot = darunter).
 - Dividenden-Marker: Bei US-Aktien steht unter der Kerze des Ex-Dividenden-Tages ein blauer Punkt „D“ (FMP).
 - Split-Marker: Aktiensplits erscheinen als oranges Quadrat „S 4:1“ über der Kerze (FMP).
+- ICE-Futures: Kakao (CC1!), Kaffee (KC1!) und Nikkei-225-Future in USD (NKD1!) als IBKR-Presets; TradingView-Import (ICEUS:CC1!, CME:NKD1!) und Export werden zugeordnet.

@@ -747,7 +747,7 @@ const IBX = [
   ["RUT","Russell 2000 Index","IND",""],["VIX","CBOE Volatilitätsindex","IND","CBOE"],
   ["NQ","Nasdaq-100 E-mini Future","FUT","CME"],["ES","S&P 500 E-mini Future","FUT","CME"],["YM","Dow E-mini Future","FUT","CBOT"],["RTY","Russell 2000 E-mini Future","FUT","CME"],
   ["CL","WTI Rohöl Future","FUT","NYMEX",17340715],["GC","Gold Future","FUT","COMEX"],["SI","Silber Future","FUT","COMEX"],["PL","Platin Future","FUT","NYMEX"],["NG","Erdgas Future","FUT","NYMEX"],
-  ["BZ","Brent Rohöl Future","FUT","NYMEX",45631501],["DAX","DAX 40 Index","IND","EUREX",825711],["HSI","Hang Seng Index","IND","HKFE",1328298]
+  ["BZ","Brent Rohöl Future","FUT","NYMEX",45631501],["CC","Kakao Future (ICE US)","FUT","NYBOT",36552990],["KC","Kaffee Future (ICE US)","FUT","NYBOT",36552994],["NKD","Nikkei 225 Future (USD, CME)","FUT","CME",28001484],["DAX","DAX 40 Index","IND","EUREX",825711],["HSI","Hang Seng Index","IND","HKFE",1328298]
 ].map(([base,name,sec,ex,id])=>({symbol:sec==="FUT"?base+"1!":base, base, name, sec, ex, mic:"", src:"ib", ...(id?(sec==="FUT"?{root:id}:{conid:id}):{})}));
 const ibPreset = sym => IBX.find(x=>x.symbol===sym);
 const ymd = d => d.toISOString().slice(0,10).replace(/-/g,"");
@@ -1056,7 +1056,7 @@ function tvMap(tok){
 }
 function tvParse(text){ const out=[]; text.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean).forEach(tok=>{ if(tok.startsWith("###")){ const n=tok.replace(/^#+/,"").trim(); if(n) out.push({section:n}); } else { const s=tvMap(tok); if(s&&!out.some(o=>!o.section&&sameSym(o,s))) out.push(s); } }); return out; }
 function tvExport(items){
-  const IDX={NDX:"NASDAQ:NDX",SPX:"SP:SPX",INDU:"TVC:DJI",RUT:"TVC:RUT",VIX:"TVC:VIX"}, FX={COMEX:"COMEX",NYMEX:"NYMEX",CME:"CME",CBOT:"CBOT"};
+  const IDX={NDX:"NASDAQ:NDX",SPX:"SP:SPX",INDU:"TVC:DJI",RUT:"TVC:RUT",VIX:"TVC:VIX"}, FX={COMEX:"COMEX",NYMEX:"NYMEX",CME:"CME",CBOT:"CBOT",NYBOT:"ICEUS"};
   return items.map(w=>{ if(w.section) return "###"+w.section;
     if(w.src==="ib") return w.sec==="FUT" ? (FX[w.ex]||"CME")+":"+w.base+"1!" : (IDX[w.symbol]||w.symbol);
     const m=/^([A-Z0-9]+)\/([A-Z]+)$/.exec(w.symbol); if(m) return (/^X(AU|AG|PT|PD)$/.test(m[1])?"OANDA:":CRYPTO.has(m[1])?"COINBASE:":"FX:")+m[1]+m[2];
