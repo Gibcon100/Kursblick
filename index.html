@@ -747,7 +747,7 @@ const IBX = [
   ["RUT","Russell 2000 Index","IND",""],["VIX","CBOE Volatilitätsindex","IND","CBOE"],
   ["NQ","Nasdaq-100 E-mini Future","FUT","CME"],["ES","S&P 500 E-mini Future","FUT","CME"],["YM","Dow E-mini Future","FUT","CBOT"],["RTY","Russell 2000 E-mini Future","FUT","CME"],
   ["CL","WTI Rohöl Future","FUT","NYMEX",17340715],["GC","Gold Future","FUT","COMEX"],["SI","Silber Future","FUT","COMEX"],["PL","Platin Future","FUT","NYMEX"],["NG","Erdgas Future","FUT","NYMEX"],
-  ["BZ","Brent Rohöl Future","FUT","NYMEX",45631501],["CC","Kakao Future (ICE US)","FUT","NYBOT",36552990],["KC","Kaffee Future (ICE US)","FUT","NYBOT",36552994],["NKD","Nikkei 225 Future (USD, CME)","FUT","CME",28001484],["DAX","DAX 40 Index","IND","EUREX",825711],["HSI","Hang Seng Index","IND","HKFE",1328298]
+  ["BZ","Brent Rohöl Future","FUT","NYMEX",45631501],["CC","Kakao Future (ICE US)","FUT","NYBOT",36552990],["KC","Kaffee Future (ICE US)","FUT","NYBOT",36552994],["NKD","Nikkei 225 Future (USD, CME)","FUT","CME",28001484],["HG","Kupfer Future","FUT","COMEX",36557087],["SB","Zucker Future (ICE US)","FUT","NYBOT"],["CT","Baumwolle Future (ICE US)","FUT","NYBOT"],["ZC","Mais Future","FUT","CBOT"],["ZS","Sojabohnen Future","FUT","CBOT"],["ZW","Weizen Future","FUT","CBOT"],["DAX","DAX 40 Index","IND","EUREX",825711],["HSI","Hang Seng Index","IND","HKFE",1328298]
 ].map(([base,name,sec,ex,id])=>({symbol:sec==="FUT"?base+"1!":base, base, name, sec, ex, mic:"", src:"ib", ...(id?(sec==="FUT"?{root:id}:{conid:id}):{})}));
 const ibPreset = sym => IBX.find(x=>x.symbol===sym);
 const ymd = d => d.toISOString().slice(0,10).replace(/-/g,"");
