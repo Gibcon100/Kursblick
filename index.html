@@ -251,7 +251,7 @@ a{color:var(--accent)}
 <script>
 (() => {
 const LWC = window.LightweightCharts;
-const TD = "Twelve Data", IB = "Interactive Brokers", FM = "FMP";
+const TD = "Twelve Data", IB = "Interactive Brokers", FM = "FMP", ZK = "Zacks Data";
 const $ = id => document.getElementById(id);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const store = {
@@ -728,9 +728,16 @@ async function fmp(tool, input, staleMs=300000){
   if(typeof pl==="string"){ try{ pl=JSON.parse(pl); }catch(e){ throw {code:"tool_error",server:FM,message:pl}; } }
   return pl;
 }
+async function zacks(ticker, staleMs=3600000){
+  let res; try{ res = await mcp.callTool(ZK, "get_zacks_metrics", {ticker}, {cache:{staleTime:staleMs,gcTime:Math.max(staleMs,600000)}}); }
+  catch(e){ if(e&&typeof e==="object") e.server=ZK; throw e; }
+  let pl = res.payload; if(pl&&pl.result!==undefined&&Object.keys(pl).length===1) pl=pl.result;
+  if(typeof pl==="string"){ try{ pl=JSON.parse(pl); }catch(e){ throw {code:"tool_error",server:ZK,message:pl}; } }
+  return pl&&pl.documents&&pl.documents[0]||null;
+}
 const FMX = {SPX:"^GSPC",INDU:"^DJI",RUT:"^RUT",VIX:"^VIX",NDX:"^NDX",DAX:"^GDAXI",HSI:"^HSI"};
 function errText(e){
-  const ibk = e&&e.server===IB, fm = e&&e.server===FM, n = fm ? "FMP" : ibk ? "Interactive Brokers" : "Twelve Data";
+  const ibk = e&&e.server===IB, fm = e&&e.server===FM, n = e&&e.server===ZK ? "Zacks" : fm ? "FMP" : ibk ? "Interactive Brokers" : "Twelve Data";
   switch(e&&e.code){
     case "server_not_connected": return `Der ${n}-Connector ist nicht verbunden. Füge ihn in claude.ai unter Einstellungen → Connectors hinzu.`;
     case "needs_reauth": return `Die Anmeldung bei ${n} ist abgelaufen. Verbinde den Connector in claude.ai unter Einstellungen → Connectors neu.`;
@@ -891,6 +898,17 @@ async function loadEarn(){
   if(sameSym(s,cur)) paintEarn();
 }
 const dDE = d => { const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(d||""); return m?m[3]+"."+m[2]+"."+m[1]:"–"; };
+const ZRC = ["","var(--up)","#6cc24a","#d99a1e","#e0793a","var(--down)"];
+function zacksHtml(z){
+  if(!z||!z.zacks_rank) return "";
+  const r=+z.zacks_rank, sc=k=>z[k]?esc(String(z[k])):"–";
+  return `<section><h3>Zacks</h3><dl class="kv"><dt>Zacks Rank</dt><dd style="color:${ZRC[r]||"inherit"};font-weight:600">${r} · ${esc(z.zacks_rank_text||"")}</dd>`+
+    (z.zacks_recommendation_text?`<dt>Empfehlung</dt><dd>${esc(z.zacks_recommendation_text)}</dd>`:"")+
+    (z.zacks_target_price!=null?`<dt>Kursziel</dt><dd>${fmt(+z.zacks_target_price)}</dd>`:"")+
+    `<dt>Value / Growth / Momentum</dt><dd>${sc("value_score")} / ${sc("growth_score")} / ${sc("momentum_score")}</dd><dt>VGM</dt><dd>${sc("vgm_score")}</dd>`+
+    (z.x_industry_rank!=null?`<dt>Branche (${esc(z.x_industry_name||"")})</dt><dd>Rang ${esc(String(z.x_industry_rank))} von ${esc(String(z.x_industry_count||"?"))}</dd>`:"")+
+    `</dl></section>`;
+}
 function earnHtml(rows){
   const today=new Date().toISOString().slice(0,10), r=[...rows].sort((a,b)=>a.date<b.date?-1:1);
   const nxt=r.find(x=>x.date>=today&&x.epsActual==null), prv=[...r].reverse().find(x=>x.epsActual!=null);
@@ -913,11 +931,12 @@ async function loadInfo(){
     box.querySelector(".co").textContent=cur.name||cur.symbol; return; }
   box.innerHTML=`<section><p class="note">Lade Firmendaten für ${cur.symbol} …</p></section>`;
   const usq=isUS(cur);
-  const [pr, st, q, er] = await Promise.allSettled([
+  const [pr, st, q, er, zk] = await Promise.allSettled([
     td("get_company_info",{symbol:cur.symbol,mic_code:cur.mic},86400000),
     td("get_statistics",{symbol:cur.symbol,mic_code:cur.mic},3600000),
     td("get_quote",{symbol:cur.symbol,mic_code:cur.mic},30000),
-    usq?fmp("calendar",{endpoint:"earnings-company",symbol:cur.symbol},3600000):Promise.reject({code:"skip"})]);
+    usq?fmp("calendar",{endpoint:"earnings-company",symbol:cur.symbol},3600000):Promise.reject({code:"skip"}),
+    usq?zacks(cur.symbol):Promise.reject({code:"skip"})]);
   let html="";
   if(pr.status==="fulfilled"&&pr.value&&pr.value.name){ const p=pr.value;
     html+=`<section><p class="co"></p><div class="sub" id="iSub"></div><p class="desc" id="iDesc"></p>
@@ -933,7 +952,8 @@ async function loadInfo(){
       <section><h3>Aktie</h3><dl class="kv"><dt>Beta</dt><dd>${fmt(ps.beta)}</dd><dt>SMA 50 / 200</dt><dd>${fmt(ps.day_50_ma)} / ${fmt(ps.day_200_ma)}</dd><dt>Dividendenrendite</dt><dd>${pct(dv.forward_annual_dividend_yield)}</dd><dt>Ausschüttungsquote</dt><dd>${pct(dv.payout_ratio)}</dd><dt>Leerverkauft (Float)</dt><dd>${pct(ss.short_percent_of_shares_outstanding)}</dd><dt>Institutionen</dt><dd>${pct(ss.percent_held_by_institutions)}</dd></dl></section>`; }
   else if(st.status==="rejected") html+=`<section><h3>Kennzahlen</h3><p class="err">${errText(st.reason)}</p></section>`;
   if(er.status==="fulfilled"&&Array.isArray(er.value)&&er.value.length) html+=earnHtml(er.value);
-  html+=`<section><p class="note">Quelle: Twelve Data, Earnings-Termine von FMP, über deine Connectors. Kurse je nach Tarif verzögert.</p></section>`;
+  if(zk.status==="fulfilled"&&zk.value) html+=zacksHtml(zk.value);
+  html+=`<section><p class="note">Quelle: Twelve Data, Earnings-Termine von FMP, Zacks Rank von Zacks, über deine Connectors. Kurse je nach Tarif verzögert.</p></section>`;
   box.innerHTML=html;
   if(pr.status==="fulfilled"&&pr.value&&pr.value.name){ const p=pr.value;
     box.querySelector(".co").textContent=p.name; $("iSub").textContent=[p.sector,p.industry,p.exchange].filter(Boolean).join(" · ");
